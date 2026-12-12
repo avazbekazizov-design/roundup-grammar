@@ -114,7 +114,11 @@
   const reviewOpen = (n, it) => ochiqHammasi() || staff() || done(n, it.to);
   // Obuna: har kitobning dastlabki mavzulari (standart 3 ta) bepul, qolgani —
   // EduTest'dagi «Ingliz tili darslari» obunasi bilan (toʻlov oʻsha yerda, Click orqali).
-  const unitPaid = (i) => api.paid || i < api.freeUnits;
+  // TT qarori: ustozga Round Up bepul, lekin faqat DARSLIK — qoida, misol va mashqlar
+  // tayyor javoblari bilan; mashq ishlash va natija yoʻq (server: auth.can_read).
+  // Shunda oʻquvchi «ustoz» boʻlib roʻyxatdan oʻtsa ham bepul mashq ishlay olmaydi.
+  const darslik = () => !!(api.user && api.user.role === "teacher");
+  const unitPaid = (i) => api.paid || darslik() || i < api.freeUnits;
   const reviewPaid = (it) => api.paid || it.to < api.freeUnits;
   function payWall() {
     if (api.embed) { api.toParent("open_billing"); toast("🔑 Bu mavzu «Ingliz tili darslari» obunasi bilan ochiladi"); }
@@ -153,9 +157,10 @@
     const hi = name ? `Salom, ${esc(name)}! 👋` : "Salom! 👋";
     app.innerHTML = `
       <div class="hello">${hi}</div>
-      ${staff() ? `<div class="card paynote">👁 Oʻquvchi koʻrinishi${api.paid ? ": barcha mavzular sizga ochiq" : ""}. Panelga qaytish — <button class="link" data-go="#">bu yerda</button>.</div>` : assignmentsBlock()}
+      ${darslik() ? `<div class="card paynote">📖 <b>Darslik koʻrinishi:</b> barcha mavzular — qoida, misollar va mashqlar tayyor javoblari bilan. Mashqlarni oʻquvchilar ishlaydi. Panelga qaytish — <button class="link" data-go="#">bu yerda</button>.</div>`
+        : staff() ? `<div class="card paynote">👁 Oʻquvchi koʻrinishi${api.paid ? ": barcha mavzular sizga ochiq" : ""}. Panelga qaytish — <button class="link" data-go="#">bu yerda</button>.</div>` : assignmentsBlock()}
       <p class="muted" style="margin:-8px 2px 14px">Kitobni tanlang. Mavzular kitobdagi tartibda: avval dars, keyin mashqlar.</p>
-      ${api.paid ? "" : `<div class="card paynote">🔑 Har kitobning dastlabki ${api.freeUnits} ta mavzusi bepul. Qolgan mavzular «Ingliz tili darslari» obunasi bilan ochiladi. <button class="link" data-pay="1">Batafsil</button></div>`}
+      ${api.paid || darslik() ? "" : `<div class="card paynote">🔑 Har kitobning dastlabki ${api.freeUnits} ta mavzusi bepul. Qolgan mavzular «Ingliz tili darslari» obunasi bilan ochiladi. <button class="link" data-pay="1">Batafsil</button></div>`}
       ${booksGrid()}
       <button class="btn ghost" style="margin-top:18px" data-go="#s">${bolaEduTest() ? "⭐ Yulduzlarim" : "⚙️ Sozlamalar"}</button>`;
   }
@@ -209,6 +214,7 @@
           <span class="t"><b>${esc(b.units[it.i])}</b><span>${esc(us[it.i].uz)}</span></span>
           <span class="s">${p.stars ? starStr(p.stars) : ""}</span></button>`;
       }
+      if (darslik()) return "";   // takrorlash — aralash test, darslikda kerak emas
       const p = prog(it.key), open = reviewOpen(n, it);
       if (!reviewPaid(it)) return `<button class="unit review locked paylock" data-pay="1">
         <span class="n">🔑</span><span class="t"><b>Takrorlash</b><span>${it.from + 1}–${it.to + 1}-mavzular boʻyicha test</span></span><span class="s"></span></button>`;
@@ -268,6 +274,12 @@
     const words = u.words ? `<div class="card"><h3 style="margin-top:0">Soʻzlar</h3><div class="words">${u.words.map(([en, tr]) =>
       `<div class="word">${sayBtn(en)}<div><b>${esc(en)}</b><small>${esc(tr)}</small></div></div>`).join("")}</div></div>` : "";
     const p = prog(`${n}-${i}`);
+    if (darslik()) {
+      app.innerHTML = `
+        <div class="card lesson"><h2>${esc(b.units[i])}</h2><div class="muted">${esc(u.uz)}</div>${blocks}</div>
+        ${words}${solvedList(n, i)}`;
+      return;
+    }
     if (!u.ex) {
       app.innerHTML = `
         <div class="card lesson"><h2>${esc(b.units[i])}</h2><div class="muted">${esc(u.uz)}</div>${blocks}</div>
@@ -319,7 +331,7 @@
   }
   const paidPending = {};
   function loadPaid(n, want) {
-    if (!api.paid || !api.user || !RU.content[n]) return Promise.resolve(false);
+    if (!(api.paid || darslik()) || !api.user || !RU.content[n]) return Promise.resolve(false);
     if (!want && !RU.content[n].some((u) => u.locked)) return Promise.resolve(true);
     if (paidPending[n]) return paidPending[n];
     return (paidPending[n] = (async () => {
@@ -331,7 +343,7 @@
   }
   let syncing = null;
   function syncPaid() {
-    if (!api.paid || !api.user) return Promise.resolve();
+    if (!(api.paid || darslik()) || !api.user) return Promise.resolve();
     if (syncing) return syncing;
     return (syncing = (async () => {
       let v = null;
@@ -433,6 +445,7 @@
   // ── Mashq sessiyasi ──────────────────────────────────
   let sess = null, redoNow = false;
   function startPractice(n, i, e) {
+    if (darslik()) return location.replace(`#u/${n}/${i}`);   // ustozda mashq ishlash yoʻq — darslik
     const u = (units(n) || [])[i];
     if (!u || !unitOpen(n, i) || !unitPaid(i)) return (location.hash = "#b/" + n);
     if (u.locked) return waitPaid(n, "#b/" + n);
@@ -454,6 +467,7 @@
     renderTask();
   }
   function startReview(n, from, to) {
+    if (darslik()) return location.replace("#b/" + n);
     const us = units(n) || [];
     const it = items(n).find((x) => x.kind === "review" && x.from === from && x.to === to);
     if (!it || !reviewPaid(it)) { payWall(); return (location.hash = "#b/" + n); }
@@ -565,6 +579,26 @@
       ${nx !== e && (S.ex[key] || {})[nx] == null ? `<button class="btn ${best < PASS * 100 ? "ghost" : "ok"}" data-go="#p/${n}/${i}/${nx}">Keyingi: ${u.ex[nx].n}-mashq ›</button>` : ""}
       <button class="btn ghost" data-go="#u/${n}/${i}">📖 Mavzuga qaytish</button>`;
     window.scrollTo(0, 0);
+  }
+
+  // ── Ustoz uchun: mashqlar yechilgan holda (darslik) ──
+  const javobi = (t) => t[0] === "c" ? capAt(t[1], t[2][t[3]]) : t[0] === "w" ? (Array.isArray(t[2]) ? t[2][0] : t[2]) : t[1];
+  function solvedTasks(ts) {
+    return ts.map((t, k) => {
+      const txt = t[0] === "o" ? t[1] : fillText(t[1], javobi(t));
+      return `<div class="qi sv"><div class="qn">${k + 1}</div><div class="qb">
+        ${t[0] === "o" ? `${t[2] ? `<div class="hint">«${esc(t[2])}»</div>` : ""}<div class="q">${esc(t[1])}</div>` : `<div class="q">${fill(t[1], javobi(t))}</div>`}
+        ${t[0] === "c" ? `<div class="sv-opts">${t[2].map((o, j) => `<span class="${j === t[3] ? "on" : ""}">${esc(capAt(t[1], o))}</span>`).join("")}</div>` : ""}
+      </div>${sayBtn(txt)}</div>`;
+    }).join("");
+  }
+  function solvedList(n, i) {
+    const u = units(n)[i];
+    if (!u.ex) return u.tasks && u.tasks.length ? `<div class="card qpage"><h3 style="margin-top:0">✏️ Mashqlar — javoblari bilan</h3>${solvedTasks(u.tasks)}</div>` : "";
+    return `<h3 class="sv-h">✏️ Mashqlar — javoblari bilan${u.pages ? ` <small class="muted">(kitobda ${esc(u.pages)}-betlar)</small>` : ""}</h3>` +
+      u.ex.map((e) => `<details class="card sv-ex"><summary><b>${e.n}-mashq <small>(kitobda ${esc(e.p)}-bet)</small></b>
+          <span>${esc(e.en)}</span><span class="muted">${esc(e.uz)} · ${e.t.length} ta</span></summary>
+          <div class="qpage">${solvedTasks(e.t)}</div></details>`).join("");
   }
 
   // ── Kitob mashqi — bitta sahifada ────────────────────
@@ -976,7 +1010,7 @@
   window.addEventListener("hashchange", route);
   window.addEventListener("DOMContentLoaded", route);
   // Internetsiz ochilganda ham saqlangan pullik mavzular darhol tiklansin.
-  if (api.user && api.paid) setTimeout(() => syncPaid().catch(() => {}), 1200);
+  if (api.user && (api.paid || darslik())) setTimeout(() => syncPaid().catch(() => {}), 1200);
 
   // ── Oflayn ishlash ───────────────────────────────────
   // Lokal API serverida (ishlab chiqish) service worker yoqilmaydi — eski fayllar keshda qolib ketmasin.

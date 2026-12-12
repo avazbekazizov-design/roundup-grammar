@@ -378,3 +378,22 @@ a.btn { text-align: center; text-decoration: none; box-sizing: border-box; }
 .yrow .yt b { display: block; font-size: 14px; }
 .yrow .yt small { color: var(--muted); font-size: 12px; }
 .yrow .ys { flex: none; font-weight: 800; color: #b88400; }
+
+/* Ustoz uchun darslik: mashqlar yechilgan holda */
+.sv-h { margin: 18px 4px 10px; font-size: 17px; }
+.sv-ex { padding: 0; overflow: hidden; }
+.sv-ex summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; gap: 2px; }
+.sv-ex summary::-webkit-details-marker { display: none; }
+.sv-ex summary::after { content: "▾"; position: absolute; right: 16px; color: var(--pri); }
+.sv-ex { position: relative; }
+.sv-ex[open] summary::after { content: "▴"; }
+.sv-ex summary b small { font-weight: 500; color: var(--muted); font-size: 12px; }
+.sv-ex summary span { font-size: 13px; }
+.sv-ex .qpage { padding: 0 12px 10px; border-top: 1px solid var(--line); }
+.qi.sv { align-items: flex-start; }
+.qi.sv .q { font-size: 16px; margin: 4px 0 6px; }
+.qi.sv .q .gap { color: var(--ok); border-bottom-color: var(--ok); font-weight: 700; }
+.sv-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv-opts span { padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--line); font-size: 13px; color: var(--muted); }
+.sv-opts span.on { border-color: var(--ok); background: var(--okbg); color: #0d6b45; font-weight: 700; }
+.qi.sv .say { flex: none; margin-top: 4px; }
