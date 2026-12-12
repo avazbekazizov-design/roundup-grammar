@@ -301,3 +301,15 @@ a.btn { text-align: center; text-decoration: none; box-sizing: border-box; }
 .ubar .bar { margin-top: 0; position: relative; height: 10px; border-radius: 999px; background: #ece9f7; overflow: visible; margin-bottom: 6px; }
 .ubar .bar i { display: block; height: 100%; border-radius: 999px; background: var(--ok, #1fa971); }
 .ubar .bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #9b8fd6; }
+
+/* Lugʻat */
+.unit.dict .n { background: #fff7e6; }
+.dq { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 16px; margin-bottom: 10px; }
+.abc { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.abc button { padding: 9px 0; border-radius: 9px; border: 1px solid #e3e3ef; background: #fff; font-weight: 700; font-size: 16px; cursor: pointer; }
+.abc button.on { background: #6c5ce7; color: #fff; border-color: #6c5ce7; }
+.abc button:disabled { opacity: .3; cursor: default; }
+.dw { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px dashed #eee; }
+.dw:first-of-type { border-top: 0; }
+.dw .en { font-weight: 600; }
+.dw .tr { color: #666; font-size: 14px; }

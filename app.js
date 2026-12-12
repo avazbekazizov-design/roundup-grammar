@@ -43,6 +43,10 @@
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const strip = (h) => String(h).replace(/<[^>]+>/g, "");
   const norm = (t) => String(t).toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim().replace(/\s*[.!?,]+$/g, "").trim();
+  const CONTR = { "won't": "will not", "can't": "cannot", "can not": "cannot", "shan't": "shall not" };
+  const expand = (t) => t.replace(/\b(won't|can't|can not|shan't)/g, (m) => CONTR[m])
+    .replace(/\b(\w+)n't\b/g, "$1 not").replace(/(\w)'m\b/g, "$1 am").replace(/(\w)'re\b/g, "$1 are")
+    .replace(/(\w)'ve\b/g, "$1 have").replace(/(\w)'ll\b/g, "$1 will");
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const starStr = (n) => "★".repeat(n) + "☆".repeat(3 - n);
   const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); };
@@ -208,7 +212,38 @@
         <span class="n">${open ? "✓" : "🔒"}</span>
         <span class="t"><b>Takrorlash</b><span>${it.from + 1}–${it.to + 1}-mavzular boʻyicha test</span></span>
         <span class="s">${p.stars ? starStr(p.stars) : ""}</span></button>`;
-    }).join("");
+    }).join("") + (dictOf(n).length ? `<button class="unit dict" data-go="#d/${n}">
+        <span class="n">📖</span><span class="t"><b>Lugʻat</b><span>${dictOf(n).length} ta soʻz — harflar boʻyicha</span></span>
+        <span class="s"></span></button>` : "");
+  }
+
+  // ── Lugʻat: kitob oxiridagi soʻzlar, harflar boʻyicha (bepul, internetsiz) ──
+  const dictOf = (n) => (RU.dict && RU.dict[n]) || [];
+  const firstLetter = (w) => (String(w).replace(/^[^A-Za-z]+/, "").charAt(0) || "#").toUpperCase();
+  function dictScreen(n, L) {
+    const b = book(n), list = dictOf(n);
+    if (!b || !list.length) return (location.hash = "#b/" + n);
+    header(`Kitob ${n}: lugʻat`, "#b/" + n);
+    const by = {};
+    for (const w of list) (by[firstLetter(w[0])] = by[firstLetter(w[0])] || []).push(w);
+    const letters = Object.keys(by).sort();
+    const cur = by[L] ? L : null;
+    const row = ([en, uz]) => `<div class="dw">${sayBtn(en)}<div><div class="en">${esc(en)}</div><div class="tr">${esc(uz)}</div></div></div>`;
+    app.innerHTML = `<div class="card">
+        <input id="dq" class="dq" type="search" placeholder="Soʻz qidirish (inglizcha yoki oʻzbekcha)" autocomplete="off">
+        <div class="abc">${"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((c) =>
+          `<button class="${c === cur ? "on" : ""}" ${by[c] ? `data-letter="${c}"` : "disabled"}>${c}</button>`).join("")}</div>
+      </div>
+      <div class="card" id="dl">${cur
+        ? `<h3 style="margin-top:0">${cur} <small class="muted">${by[cur].length} ta soʻz</small></h3>${by[cur].map(row).join("")}`
+        : `<p class="muted" style="margin:0">Harfni bosing — shu harf bilan boshlanadigan soʻzlar chiqadi. Jami ${list.length} ta soʻz.</p>`}</div>`;
+    const q = $("#dq");
+    q.oninput = () => {
+      const v = q.value.trim().toLowerCase();
+      if (v.length < 2) return dictScreen(n, cur);
+      const hit = list.filter(([en, uz]) => en.toLowerCase().includes(v) || uz.toLowerCase().includes(v)).slice(0, 80);
+      $("#dl").innerHTML = hit.length ? hit.map(row).join("") : `<p class="muted" style="margin:0">Topilmadi.</p>`;
+    };
   }
 
   function lessonScreen(n, i) {
@@ -401,7 +436,7 @@
       const x = u.ex[e];
       sess = { n, i, e, key: `${n}-${i}`, back: `#u/${n}/${i}`, title: `${i + 1}. ${book(n).units[i]}`, next: nextAfter(n, `${n}-${i}`),
         queue: x.t.map((t) => ({ t, retry: false })), total: x.t.length, first: 0, done: 0, start: Date.now(), mistakes: [],
-        tasks: x.t, wrongs: [], firstN: 0 };   // wrongs — [savol tartibi, bola javobi]: oʻqituvchi va ota-ona koʻradi
+        tasks: x.t, wrongs: [], firstN: 0, shortForm: /qisqa|['ʼ’](?:m|s|re|ll|ve)\b/i.test(x.uz || "") };   // wrongs — [savol tartibi, bola javobi]: oʻqituvchi va ota-ona koʻradi
       return renderTask();
     }
     sess = { n, key: `${n}-${i}`, back: `#u/${n}/${i}`, title: `${i + 1}. ${book(n).units[i]}`, next: nextAfter(n, `${n}-${i}`),
@@ -521,7 +556,11 @@
     if (sess.locked) return;
     const [, q, a] = sess.queue[0].t, inp = $("#ans"), val = inp.value;
     const sep = (t) => norm(t).replace(/\s*(?:…|\.\.\.|\/|,)\s*/g, " / ");
-    const answers = Array.isArray(a) ? a : [a], ok = answers.some((x) => sep(x) === sep(val));
+    const answers = Array.isArray(a) ? a : [a];
+    // Qisqa shakl soʻralmagan boʻlsa, «don't» va «do not» ikkalasi ham toʻgʻri.
+    const full = !sess.shortForm && !q.includes("→");
+    const same = (x) => sep(x) === sep(val) || (full && !/^'/.test(x) && expand(sep(x)) === expand(sep(val)));
+    const ok = answers.some(same);
     inp.disabled = true; inp.classList.add(ok ? "right" : "wrong"); $("#check").remove();
     $("#q").innerHTML = fill(q, capAt(q, answers[0]));
     answered(ok, fillText(q, capAt(q, answers[0])), val);
@@ -677,6 +716,7 @@
     if (d.book) { const n = +d.book; if (!units(n)) toast("Bu kitob tez orada qoʻshiladi"); return (location.hash = "#b/" + n); }
     if (d.unit) { const [n, i] = d.unit.split("/").map(Number); if (!unitOpen(n, i)) return toast("Avval oldingi mavzuni oʻting 🔒"); return (location.hash = `#u/${n}/${i}`); }
     if (d.review) { const [n, f, to] = d.review.split("/").map(Number); if (!S.unlockAll && !done(n, to)) return toast("Avval shu mavzularni oʻting 🔒"); return (location.hash = `#r/${n}/${f}/${to}`); }
+    if (d.letter) { const n = location.hash.split("/")[1]; return location.replace(`#d/${n}/${d.letter}`); }
     if (d.opt !== undefined) return checkChoice(+d.opt);
     if (d.chip !== undefined) return chipTap(+d.chip);
     if (d.built !== undefined) return builtTap(+d.built);
@@ -694,6 +734,7 @@
     switch (p[0]) {
       case "b": return bookScreen(num(1));
       case "u": return lessonScreen(num(1), num(2));
+      case "d": return dictScreen(num(1), p[2] || null);
       case "p": return startPractice(num(1), num(2), p[3] == null ? null : num(3));
       case "r": return startReview(num(1), num(2), num(3));
       case "s": return settings();

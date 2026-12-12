@@ -1,11 +1,11 @@
 // Ilovaning barcha fayllarini telefonda saqlab qoʻyadi — keyin internetsiz ishlaydi.
 // Yangi fayl (masalan, content/book2.js) qoʻshilsa, uni FILES ga yozing va VERSION ni oshiring.
 // "roundup-paid" — obunachiga serverdan olingan pullik mavzular (app.js); u oʻchirilmaydi.
-const VERSION = "ru-v35";
+const VERSION = "ru-v36";
 const FILES = [
   "./", "./index.html", "./style.css", "./app.js", "./manifest.json",
   "./config.js", "./api.js", "./auth.js", "./staff.js",
-  "./content/books.js", "./content/book1.js", "./content/book2.js", "./content/book3.js", "./content/book4.js", "./content/book5.js", "./content/book6.js", "./content/scenes.js",
+  "./content/books.js", "./content/book1.js", "./content/book2.js", "./content/book3.js", "./content/book4.js", "./content/book5.js", "./content/book6.js", "./content/scenes.js", "./content/dict.js",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable.png"
 ];
 self.addEventListener("install", (e) => {
