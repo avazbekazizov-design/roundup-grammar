@@ -1,0 +1,30 @@
+# Render Blueprint: Round-Up Grammar API (FastAPI + SQLite doimiy diskda).
+# Sahifa (frontend) GitHub Pages'da qoladi; bu servis faqat /api/... beradi.
+services:
+  - type: web
+    name: roundup-grammar-api
+    runtime: python
+    plan: starter            # disk faqat pullik rejada ishlaydi
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DATABASE_URL
+        value: sqlite:////var/data/roundup.db
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://avazbekazizov-design.github.io
+      - key: ADMIN_LOGIN
+        value: admin
+      - key: ADMIN_PASSWORD   # Render oynasida oʻzingiz kiritasiz
+        sync: false
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
