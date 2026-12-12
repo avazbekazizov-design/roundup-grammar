@@ -342,16 +342,16 @@ a.btn { text-align: center; text-decoration: none; box-sizing: border-box; }
 /* Telefonda mashq qatorlari ixcham: nom bir qatorda sigʻadi (TT: "машк номлари
    экранга сигмаяпти, катта булиб кетибди"). */
 @media (max-width: 480px) {
-  .exs { gap: 8px; }
-  .exrow { gap: 9px; padding: 8px 9px 8px 8px; border-radius: 14px; }
-  .exrow .n { width: 34px; height: 34px; border-radius: 11px; font-size: 15px; }
-  .exrow .t b { font-size: 14.5px; }
-  .exrow .t b small { font-size: 11.5px; }
-  .exrow .t span { font-size: 12px; }
-  .exrow .s { font-size: 13px; gap: 3px; }
-  .exrow .s i { font-size: 18px; }
-  .exrow .s em { font-size: 0; padding: 4px 7px; }
-  .exrow .s em::before { content: "▶"; font-size: 10px; }
+  .exs { gap: 7px; }
+  .exrow { gap: 8px; padding: 6px 8px 6px 6px; border-radius: 12px; }
+  .exrow .n { width: 30px; height: 30px; border-radius: 10px; font-size: 14px; }
+  .exrow .t b { font-size: 13.5px; }
+  .exrow .t b small { font-size: 11px; }
+  .exrow .t span { font-size: 11.5px; }
+  .exrow .s { font-size: 12px; gap: 2px; }
+  .exrow .s i { font-size: 16px; }
+  .exrow .s em { font-size: 0; padding: 3px 6px; }
+  .exrow .s em::before { content: "▶"; font-size: 9px; }
 }
 .ubar .ubar-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .ubar .bar { margin-top: 0; position: relative; height: 10px; border-radius: 999px; background: #ece9f7; overflow: visible; margin-bottom: 6px; }

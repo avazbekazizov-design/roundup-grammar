@@ -1,7 +1,7 @@
 // Ilovaning barcha fayllarini telefonda saqlab qoʻyadi — keyin internetsiz ishlaydi.
 // Yangi fayl (masalan, content/book2.js) qoʻshilsa, uni FILES ga yozing va VERSION ni oshiring.
 // "roundup-paid" — obunachiga serverdan olingan pullik mavzular (app.js); u oʻchirilmaydi.
-const VERSION = "ru-v39";
+const VERSION = "ru-v40";
 const FILES = [
   "./", "./index.html", "./style.css", "./app.js", "./manifest.json",
   "./config.js", "./api.js", "./auth.js", "./staff.js",
