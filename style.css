@@ -284,19 +284,60 @@ a.btn { text-align: center; text-decoration: none; box-sizing: border-box; }
 @media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, 1fr); } .stus { grid-template-columns: 1fr 1fr; } }
 
 /* Mavzu mashqlari — kitobdagidek bittadan */
-.exs { display: flex; flex-direction: column; gap: 6px; }
-.exrow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; border-radius: 12px; background: #f7f5ff; border: 1.5px solid transparent; }
-.exrow:active { transform: scale(.99); }
-.exrow .n { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--line); font-weight: 800; font-size: 14px; }
+.exs { display: grid; gap: 10px; }
+/* Rangli, "bosgim keladigan" mashq tugmalari: har biriga oʻz rangi (c0…c5) */
+.exrow { --a: #6c63ff; --b: #a29bff; --bg: #f1f0ff;
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 12px 12px 10px; border-radius: 16px; background: var(--bg);
+  border: 2px solid transparent; box-shadow: 0 3px 0 color-mix(in srgb, var(--a) 28%, transparent);
+  transition: transform .12s, box-shadow .12s; }
+.exrow:hover { transform: translateY(-2px); box-shadow: 0 5px 0 color-mix(in srgb, var(--a) 35%, transparent); }
+.exrow:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--a) 35%, transparent); }
+.exrow.c1 { --a: #ff7a45; --b: #ffb37d; --bg: #fff3ec; }
+.exrow.c2 { --a: #13a89e; --b: #5fd6c8; --bg: #e9faf7; }
+.exrow.c3 { --a: #e0457b; --b: #ff8fb3; --bg: #fff0f5; }
+.exrow.c4 { --a: #2f8de4; --b: #7cc0ff; --bg: #ecf5ff; }
+.exrow.c5 { --a: #e2a400; --b: #ffd25e; --bg: #fff8e1; }
+.exrow .n { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--a), var(--b)); color: #fff; font-weight: 800; font-size: 18px;
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--a) 40%, transparent); }
 .exrow .t { flex: 1; min-width: 0; }
-.exrow .t b { display: block; font-size: 15px; }
+.exrow .t b { display: block; font-size: 16px; color: var(--ink); }
+.exrow .t b small { font-weight: 500; color: var(--muted); font-size: 13px; }
 .exrow .t span { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.exrow .s { flex: none; font-size: 14px; }
+.exrow .s { flex: none; display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .exrow .s small { color: var(--muted); }
-.exrow.ok { background: #eafaf2; }
-.exrow.ok .n { background: #1fa971; border-color: #1fa971; color: #fff; }
-.exrow.low { background: #fff4e5; }
-.exrow.low .n { border-color: #f2a23a; color: #b86a00; }
+.exrow .s b { color: var(--a); }
+.exrow .s i { font-style: normal; font-size: 22px; font-weight: 700; color: var(--a); }
+.exrow .s em { font-style: normal; font-size: 12px; font-weight: 700; color: #fff; background: var(--a); padding: 3px 8px; border-radius: 99px; }
+.exrow.next { border-color: var(--a); animation: exnext 1.8s ease-in-out infinite; }
+@keyframes exnext { 50% { box-shadow: 0 3px 0 color-mix(in srgb, var(--a) 28%, transparent), 0 0 0 5px color-mix(in srgb, var(--a) 18%, transparent); } }
+.exrow.ok { --a: #1fa971; --b: #5fd39c; --bg: #e8f8f0; }
+.exrow.low .n { background: linear-gradient(135deg, #f2a23a, #ffc773); }
+@media (prefers-reduced-motion: reduce) { .exrow, .exrow.next { transition: none; animation: none; } }
+
+/* Mashq — barcha topshiriqlar bitta sahifada */
+.qpage { padding: 12px; }
+.qi { display: flex; gap: 10px; padding: 12px 4px 14px; border-bottom: 1.5px dashed var(--line); border-radius: 12px; transition: background .3s; }
+.qi:last-child { border-bottom: 0; }
+.qi .qn { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: #efedff; color: var(--pri); font-weight: 800; font-size: 14px; margin-top: 4px; }
+.qi.done .qn { background: var(--pri); color: #fff; }
+.qi.right .qn { background: var(--ok); color: #fff; }
+.qi.wrong .qn { background: var(--bad); color: #fff; }
+.qi.wrong { background: #fff7f7; }
+.qi.need { background: #fff3d6; }
+.qi .qb { flex: 1; min-width: 0; }
+.qi .q { font-size: 19px; margin: 4px 0 10px; }
+.qi .opts { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.qi .opt { padding: 10px; font-size: 17px; }
+.qi input.ans { font-size: 18px; padding: 11px 13px; }
+.qi .fb { margin-top: 10px; padding: 9px 12px; }
+.qi .built { min-height: 52px; }
+.qi .chip { font-size: 16px; padding: 7px 11px; }
+#qend { position: sticky; bottom: 0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); }
+#qend .qcount { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+.qres { scroll-margin-top: 70px; }
 .ubar .ubar-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .ubar .bar { margin-top: 0; position: relative; height: 10px; border-radius: 999px; background: #ece9f7; overflow: visible; margin-bottom: 6px; }
 .ubar .bar i { display: block; height: 100%; border-radius: 999px; background: var(--ok, #1fa971); }

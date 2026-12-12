@@ -272,13 +272,14 @@
         ${p.stars ? `<p class="muted" style="text-align:center">Eng yaxshi natija: ${p.best}% ${starStr(p.stars)}</p>` : ""}`;
       return;
     }
+    // TT: pastdagi "Boshlash" tugmasi olib tashlandi — mashq tugmasining oʻzi ochadi;
+    // navbatdagi mashq roʻyxatda "Shu yerdan" belgisi bilan ajralib turadi.
     const nx = nextEx(n, i), st = unitEx(n, i);
     app.innerHTML = `
       ${st.doneN ? unitBar(n, i) : ""}
       <div class="card lesson"><h2>${esc(b.units[i])}</h2><div class="muted">${esc(u.uz)}</div>${blocks}</div>
       ${words}
-      ${exList(n, i)}
-      <button class="btn ok" data-go="#p/${n}/${i}/${nx}">✏️ ${st.doneN ? "Davom etish" : "Boshlash"}: ${u.ex[nx].n}-mashq (${u.ex[nx].t.length} ta)</button>`;
+      ${exList(n, i, nx)}`;
   }
 
   // ── Kitob mashqlari ──────────────────────────────────
@@ -380,16 +381,16 @@
       <div class="bar"><i style="width:${best}%"></i><em style="left:${PASS * 100}%"></em></div>
       <small class="muted">${st.doneN}/${st.total} ta mashq bajarildi${best < PASS * 100 ? " · keyingi mavzu 70% da ochiladi" : ""}</small></div>`;
   }
-  function exList(n, i) {
+  function exList(n, i, nx) {
     const u = units(n)[i], st = unitEx(n, i);
-    return `<div class="card"><h3 style="margin-top:0">📖 Kitobdagi mashqlar${u.pages ? ` <small class="muted">(${esc(u.pages)}-betlar)</small>` : ""}</h3>
-      <p class="muted" style="margin:0 0 8px">Har bir mashq alohida ishlanadi — xohlagan vaqtda toʻxtab, keyin davom ettirish mumkin.</p>
+    return `<div class="card"><h3 style="margin-top:0">✏️ Mashqlar${u.pages ? ` <small class="muted">(kitobda ${esc(u.pages)}-betlar)</small>` : ""}</h3>
+      <p class="muted" style="margin:0 0 10px">Mashqni bosing — barcha topshiriqlari bitta sahifada ochiladi.</p>
       <div class="exs">${u.ex.map((e, k) => {
         const v = st.m[k], cls = v == null ? "" : v >= PASS * 100 ? "ok" : "low";
-        return `<button class="exrow ${cls}" data-go="#p/${n}/${i}/${k}">
-          <span class="n">${v == null ? e.n : v >= PASS * 100 ? "✓" : e.n}</span>
-          <span class="t"><b>${e.p}-bet, ${e.n}-mashq</b><span>${esc(e.uz)}</span></span>
-          <span class="s">${v == null ? `<small>${e.t.length} ta</small>` : `<b>${v}%</b>`}</span></button>`;
+        return `<button class="exrow c${k % 6} ${cls}${k === nx ? " next" : ""}" data-go="#p/${n}/${i}/${k}">
+          <span class="n">${v != null && v >= PASS * 100 ? "✓" : e.n}</span>
+          <span class="t"><b>${e.n}-mashq <small>(kitobda ${esc(e.p)}-bet)</small></b><span>${esc(e.uz)}</span></span>
+          <span class="s">${v == null ? (k === nx ? `<em>Shu yerdan</em>` : `<small>${e.t.length} ta</small>`) : `<b>${v}%</b>`}<i>›</i></span></button>`;
       }).join("")}</div></div>`;
   }
 
@@ -436,8 +437,9 @@
       const x = u.ex[e];
       sess = { n, i, e, key: `${n}-${i}`, back: `#u/${n}/${i}`, title: `${i + 1}. ${book(n).units[i]}`, next: nextAfter(n, `${n}-${i}`),
         queue: x.t.map((t) => ({ t, retry: false })), total: x.t.length, first: 0, done: 0, start: Date.now(), mistakes: [],
-        tasks: x.t, wrongs: [], firstN: 0, shortForm: /qisqa|['ʼ’](?:m|s|re|ll|ve)\b/i.test(x.uz || "") };   // wrongs — [savol tartibi, bola javobi]: oʻqituvchi va ota-ona koʻradi
-      return renderTask();
+        tasks: x.t, wrongs: [], firstN: 0, shortForm: /qisqa|['ʼ’](?:m|s|re|ll|ve)\b/i.test(x.uz || ""),   // wrongs — [savol tartibi, bola javobi]: oʻqituvchi va ota-ona koʻradi
+        items: x.t.map((t) => ({ t })) };
+      return renderExPage();
     }
     sess = { n, key: `${n}-${i}`, back: `#u/${n}/${i}`, title: `${i + 1}. ${book(n).units[i]}`, next: nextAfter(n, `${n}-${i}`),
       queue: (u.ex ? u.tasks.slice() : shuffle(u.tasks)).map((t) => ({ t, retry: false })), total: u.tasks.length, first: 0, done: 0, start: Date.now(), mistakes: [] };
@@ -526,6 +528,117 @@
     if (type === "o") $("#check").onclick = checkOrder;
   }
 
+  // ── Kitob mashqi — bitta sahifada ────────────────────
+  // TT soʻrovi: mashqning barcha topshiriqlari bitta oynada; har biridan keyin "Tekshirish" va
+  // "Davom etish" emas — bola hammasini belgilab chiqadi, oxirida bitta "Tekshirish".
+  // Natija: birinchi (yagona) urinishda toʻgʻri javoblar ulushi; xatolar joyida koʻrsatiladi.
+  const QT = { c: "Toʻgʻri javobni tanlang", w: "Boʻsh joyga yozing", o: "Soʻzlardan gap tuzing" };
+  function judgeItem(it, shortForm) {
+    const [type, q, a, c] = it.t;
+    if (type === "c") return it.ans == null ? null : { ok: it.ans === c, right: fillText(q, capAt(q, a[c])), given: a[it.ans] };
+    if (type === "w") {
+      const val = it.ans || "";
+      if (!val.trim()) return null;
+      const sep = (t) => norm(t).replace(/\s*(?:…|\.\.\.|\/|,)\s*/g, " / ");
+      const answers = Array.isArray(a) ? a : [a];
+      const full = !shortForm && !q.includes("→");   // qisqa shakl soʻralmasa «don't» ham, «do not» ham toʻgʻri
+      const same = (x) => sep(x) === sep(val) || (full && !/^'/.test(x) && expand(sep(x)) === expand(sep(val)));
+      return { ok: answers.some(same), right: fillText(q, capAt(q, answers[0])), given: val };
+    }
+    if (!it.mix || it.built.length !== it.mix.length) return null;
+    const said = it.built.map((k) => it.mix[k].w).join(" ");
+    return { ok: norm(said) === norm(q), right: q, given: said };
+  }
+  function renderExPage() {
+    const s = sess, x = units(s.n)[s.i].ex[s.e], xo = { e: x };
+    header(s.title, s.back);
+    const sc = (RU.scenes || {})[`${s.n}:${x.p}:${x.n}`];
+    const types = [...new Set(x.t.map((t) => t[0]))], one = types.length === 1 ? types[0] : null;
+    const items = s.items.map((it, k) => {
+      const [type, q, a] = it.t;
+      let w;
+      if (type === "c") {
+        w = `<div class="opts">${optOrder(it, a, xo).map((j) => `<button class="opt" data-qk="${k}" data-qo="${j}">${esc(capAt(q, a[j]))}</button>`).join("")}</div>`;
+      } else if (type === "w") {
+        w = `<input class="ans" data-qk="${k}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="${(String(q).match(/_{3,}/g) || []).length > 1 ? "1-javob / 2-javob" : "Javobni yozing…"}">`;
+      } else {
+        const words = q.split(" ");
+        let mix = shuffle(words.map((w2, j) => ({ w: w2, k: j })));
+        for (let tries = 0; words.length > 1 && mix.map((m) => m.w).join(" ") === q && tries < 10; tries++) mix = shuffle(mix);
+        it.mix = mix; it.built = [];
+        w = `${a ? `<div class="hint">«${esc(a)}»</div>` : ""}<div class="built" id="bu${k}"></div>
+          <div class="pool" id="po${k}">${mix.map((m, j) => `<button class="chip" data-qk="${k}" data-qc="${j}">${esc(m.w)}</button>`).join("")}</div>`;
+      }
+      return `<div class="qi" id="qi${k}"><div class="qn">${k + 1}</div><div class="qb">
+        ${one ? "" : `<div class="qtype">${QT[type]}</div>`}${sc && sc.per ? sceneHtml(sc, k) : ""}
+        ${type === "o" ? "" : `<div class="q" id="q${k}">${fill(q)}</div>`}${w}<div id="fb${k}"></div></div></div>`;
+    }).join("");
+    app.innerHTML = `<div class="exh">📖 ${x.n}-mashq (kitobda ${esc(x.p)}-bet) · ${x.t.length} ta topshiriq<b>${esc(x.en)}</b><span>${esc(x.uz)}</span></div>
+      ${sc && !sc.per ? sceneHtml(sc, 0) : ""}
+      <div class="card qpage">${one ? `<div class="qtype">${QT[one]}</div>` : ""}${items}</div>
+      <div id="qend"><div class="qcount" id="qcount"></div><button class="btn ok" id="qcheck">✅ Tekshirish</button></div>`;
+    const inps = [...document.querySelectorAll("input.ans[data-qk]")];
+    inps.forEach((inp, j) => {
+      inp.oninput = () => { s.items[+inp.dataset.qk].ans = inp.value; qCount(); };
+      inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); (inps[j + 1] || $("#qcheck")).focus(); } };
+    });
+    $("#qcheck").onclick = checkPage;
+    qCount();
+  }
+  function qCount() {
+    const s = sess, n = s.items.filter((it) => judgeItem(it, s.shortForm)).length;
+    $("#qcount").innerHTML = `Javob berildi: <b>${n} / ${s.total}</b>`;
+    s.items.forEach((it, k) => $("#qi" + k).classList.toggle("done", !!judgeItem(it, s.shortForm)));
+  }
+  function pickOpt(k, j) {
+    const s = sess; if (!s || s.finished) return;
+    s.items[k].ans = j;
+    document.querySelectorAll(`#qi${k} .opt`).forEach((b) => b.classList.toggle("sel", +b.dataset.qo === j));
+    qCount();
+  }
+  function drawB(k) {
+    const it = sess.items[k];
+    $("#bu" + k).innerHTML = it.built.map((j, pos) => `<button class="chip" data-qk="${k}" data-qb="${pos}">${esc(it.mix[j].w)}</button>`).join("");
+    document.querySelectorAll(`#po${k} .chip`).forEach((b) => b.classList.toggle("used", it.built.includes(+b.dataset.qc)));
+    qCount();
+  }
+  function pageChip(k, j) { if (sess && !sess.finished) { sess.items[k].built.push(j); drawB(k); } }
+  function pageBuilt(k, pos) { if (sess && !sess.finished) { sess.items[k].built.splice(pos, 1); drawB(k); } }
+  function checkPage() {
+    const s = sess; if (!s || s.finished) return;
+    const res = s.items.map((it) => judgeItem(it, s.shortForm));
+    const miss = res.findIndex((r) => !r);
+    if (miss >= 0) {
+      toast(`Hali ${res.filter((r) => !r).length} ta topshiriq javobsiz`);
+      const el = $("#qi" + miss);
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("need"); setTimeout(() => el.classList.remove("need"), 1600);
+      return;
+    }
+    s.first = 0; s.firstN = s.total; s.mistakes = []; s.wrongs = [];
+    res.forEach((r, k) => {
+      const it = s.items[k], [type, q, a, c] = it.t, box = $("#qi" + k);
+      box.classList.add(r.ok ? "right" : "wrong");
+      if (r.ok) s.first++;
+      else { s.mistakes.push(q); s.wrongs.push([k, String(r.given == null ? "" : r.given).trim().slice(0, 80)]); }
+      if (type === "c") {
+        box.querySelectorAll(".opt").forEach((b) => { const j = +b.dataset.qo; b.disabled = true; if (j === c) b.classList.add("right"); else if (j === it.ans) b.classList.add("wrong"); });
+        $("#q" + k).innerHTML = fill(q, capAt(q, a[c]));
+      } else if (type === "w") {
+        const inp = box.querySelector("input"); inp.disabled = true; inp.classList.add(r.ok ? "right" : "wrong");
+        $("#q" + k).innerHTML = fill(q, capAt(q, Array.isArray(a) ? a[0] : a));
+      } else {
+        $("#bu" + k).classList.add(r.ok ? "right" : "wrong");
+        $("#bu" + k).querySelectorAll("button").forEach((b) => (b.disabled = true));
+        $("#po" + k).remove();
+      }
+      $("#fb" + k).innerHTML = r.ok ? `<div class="fb right">✓ Toʻgʻri</div>`
+        : `<div class="fb wrong">${sayBtn(r.right)}<div>Toʻgʻri javob:<br><span style="font-weight:500">${esc(r.right)}</span></div></div>`;
+    });
+    $("#qend").remove();
+    finishEx();
+  }
+
   function answered(ok, correctText, given) {
     const s = sess, cur = s.queue.shift();
     beep(ok);
@@ -593,6 +706,11 @@
   // yulduzlarga taʼsir qilmaydi (server ex.n < ex.t boʻlgan urinishni «chala» deb hisoblaydi).
   function savePartial() {
     const s = sess;
+    if (s && s.items && !s.finished) {
+      const r = s.items.map((it) => judgeItem(it, s.shortForm));
+      s.firstN = r.filter(Boolean).length; s.first = r.filter((x) => x && x.ok).length; s.mistakes = []; s.wrongs = [];
+      r.forEach((x, k) => { if (x && !x.ok) { s.mistakes.push(s.items[k].t[1]); s.wrongs.push([k, String(x.given == null ? "" : x.given).trim().slice(0, 80)]); } });
+    }
     if (!s || s.firstN == null || s.finished || !s.firstN || s.firstN >= s.total || s.firstN === s.sentN) return;
     s.sentN = s.firstN;
     const st = unitEx(s.n, s.i);
@@ -620,14 +738,13 @@
       unit: s.key, score: st.pct, stars, correct: Math.min(2000, st.right), total: Math.min(2000, st.all), seconds: Math.min(21600, Math.round((Date.now() - s.start) / 1000)),
       mistakes: s.mistakes.slice(0, 60), at: new Date().toISOString(),
       ex: { i: s.e, s: pct, c: Math.min(s.first, 100), t: Math.min(s.total, 100), w: s.wrongs.filter((x) => x[0] >= 0).slice(0, 100) } });
-    header(s.title, s.back);
     const exStars = stars3(pct), opened = old.best < PASS * 100 && st.pct >= PASS * 100;
     if (exStars) beep(true);
     const nx = st.doneN < st.total || st.pct < PASS * 100 ? nextEx(s.n, s.i, s.e) : null, x = u.ex[s.e];
-    app.innerHTML = `<div class="card result">
+    const html = `<div class="card result">
       <div class="big">${exStars ? starStr(exStars).replace(/★/g, "⭐").replace(/☆/g, "▫️") : "💪"}</div>
       <div class="score">${pct}%</div>
-      <p>${x.n}-mashq: ${s.first} / ${s.total} ta savolga birinchi urinishda toʻgʻri javob berildi.</p>
+      <p>${x.n}-mashq: ${s.total} ta topshiriqdan ${s.first} tasi toʻgʻri.${s.first < s.total ? " Xatolar yuqorida qizil bilan koʻrsatilgan." : ""}</p>
       ${opened ? `<p><b>🎉 Mavzu ${st.pct}% ga yetdi — keyingi mavzu ochildi!</b></p>` : exStars ? `<p><b>${exStars === 3 ? "Ajoyib!" : "Yaxshi!"}</b></p>` : `<p><b>Bu mashqni yana bir bor ishlab koʻring.</b></p>`}
       </div>
       ${unitBar(s.n, s.i)}
@@ -635,6 +752,12 @@
       ${st.pct >= PASS * 100 && s.next ? `<button class="btn ${nx == null ? "ok" : "ghost"}" data-go="${s.next}">Keyingi mavzu ›</button>` : ""}
       <button class="btn ghost" data-retry="1">🔁 Shu mashqni qaytadan</button>
       <button class="btn ghost" data-go="${s.back}">📖 Mavzuga qaytish</button>`;
+    if (s.items) {
+      // Topshiriqlar (toʻgʻri/xato belgilari bilan) ekranda qoladi, natija ostidan chiqadi.
+      const d = document.createElement("div");
+      d.className = "qres"; d.innerHTML = html; app.appendChild(d);
+      setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    } else { header(s.title, s.back); app.innerHTML = html; }
     sess.finished = true;
   }
 
@@ -717,6 +840,9 @@
     if (d.unit) { const [n, i] = d.unit.split("/").map(Number); if (!unitOpen(n, i)) return toast("Avval oldingi mavzuni oʻting 🔒"); return (location.hash = `#u/${n}/${i}`); }
     if (d.review) { const [n, f, to] = d.review.split("/").map(Number); if (!S.unlockAll && !done(n, to)) return toast("Avval shu mavzularni oʻting 🔒"); return (location.hash = `#r/${n}/${f}/${to}`); }
     if (d.letter) { const n = location.hash.split("/")[1]; return location.replace(`#d/${n}/${d.letter}`); }
+    if (d.qo !== undefined) return pickOpt(+d.qk, +d.qo);
+    if (d.qc !== undefined) return pageChip(+d.qk, +d.qc);
+    if (d.qb !== undefined) return pageBuilt(+d.qk, +d.qb);
     if (d.opt !== undefined) return checkChoice(+d.opt);
     if (d.chip !== undefined) return chipTap(+d.chip);
     if (d.built !== undefined) return builtTap(+d.built);
