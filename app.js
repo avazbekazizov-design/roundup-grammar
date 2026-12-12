@@ -109,11 +109,11 @@
   const unitOpen = (n, i) => S.unlockAll || staff() || i === 0 || done(n, i - 1);
   const reviewOpen = (n, it) => S.unlockAll || staff() || done(n, it.to);
   // Obuna: har kitobning dastlabki mavzulari (standart 3 ta) bepul, qolgani —
-  // EduTest'dagi grammatika obunasi bilan (toʻlov oʻsha yerda, Click orqali).
+  // EduTest'dagi «Ingliz tili darslari» obunasi bilan (toʻlov oʻsha yerda, Click orqali).
   const unitPaid = (i) => api.paid || i < api.freeUnits;
   const reviewPaid = (it) => api.paid || it.to < api.freeUnits;
   function payWall() {
-    if (api.embed) { api.toParent("open_billing"); toast("🔑 Bu mavzu grammatika obunasi bilan ochiladi"); }
+    if (api.embed) { api.toParent("open_billing"); toast("🔑 Bu mavzu «Ingliz tili darslari» obunasi bilan ochiladi"); }
     else location.hash = "#pay";
   }
   function bookPct(n) {
@@ -151,7 +151,7 @@
       <div class="hello">${hi}</div>
       ${staff() ? `<div class="card paynote">👁 Oʻquvchi koʻrinishi${api.paid ? ": barcha mavzular sizga ochiq" : ""}. Panelga qaytish — <button class="link" data-go="#">bu yerda</button>.</div>` : assignmentsBlock()}
       <p class="muted" style="margin:-8px 2px 14px">Kitobni tanlang. Mavzular kitobdagi tartibda: avval dars, keyin mashqlar.</p>
-      ${api.paid ? "" : `<div class="card paynote">🔑 Har kitobning dastlabki ${api.freeUnits} ta mavzusi bepul. Qolgan mavzular grammatika obunasi bilan ochiladi. <button class="link" data-pay="1">Batafsil</button></div>`}
+      ${api.paid ? "" : `<div class="card paynote">🔑 Har kitobning dastlabki ${api.freeUnits} ta mavzusi bepul. Qolgan mavzular «Ingliz tili darslari» obunasi bilan ochiladi. <button class="link" data-pay="1">Batafsil</button></div>`}
       ${booksGrid()}
       <button class="btn ghost" style="margin-top:18px" data-go="#s">⚙️ Sozlamalar</button>`;
   }
@@ -769,8 +769,8 @@
   RU.routes.pay = () => {
     header("Obuna", "#");
     app.innerHTML = `<div class="card"><h3>🔑 Bu mavzu obuna bilan ochiladi</h3>
-      <p>Har kitobning dastlabki ${api.freeUnits} ta mavzusi hammaga bepul. 6 kitobning 110 ta mavzusi toʻliq — <b>grammatika obunasi</b> bilan.</p>
-      <p class="muted">Obuna <b>edukidsonline.uz</b> da ota-ona hisobidan olinadi («Hisob va toʻlov» → Round Up, Click orqali). Keyin farzand edukidsonline.uz dagi «English → 📘 Round Up» boʻlimida barcha mavzularni ochadi, ota-ona esa natijalarni koʻradi.</p>
+      <p>Har kitobning dastlabki ${api.freeUnits} ta mavzusi hammaga bepul. 6 kitobning 110 ta mavzusi toʻliq — <b>«Ingliz tili darslari» obunasi</b> bilan.</p>
+      <p class="muted">Obuna <b>edukidsonline.uz</b> da ota-ona hisobidan olinadi («Hisob va toʻlov» → «Ingliz tili darslari», Click orqali). Keyin farzand edukidsonline.uz dagi «English → 📘 Round Up» boʻlimida barcha mavzularni ochadi, ota-ona esa natijalarni koʻradi.</p>
       <a class="btn" href="https://edukidsonline.uz" target="_blank" rel="noopener">edukidsonline.uz ni ochish</a></div>`;
   };
   api.on((ev, data) => {
