@@ -427,13 +427,17 @@
   }
 
   // ── Mashq sessiyasi ──────────────────────────────────
-  let sess = null;
+  let sess = null, redoNow = false;
   function startPractice(n, i, e) {
     const u = (units(n) || [])[i];
     if (!u || !unitOpen(n, i) || !unitPaid(i)) return (location.hash = "#b/" + n);
     if (u.locked) return waitPaid(n, "#b/" + n);
     if (u.ex) {
       if (!(e >= 0 && e < u.ex.length)) return location.replace(`#p/${n}/${i}/${nextEx(n, i)}`);
+      // TT: ishlangan mashq boʻsh sahifa boʻlib emas, avvalgi natijasi bilan ochiladi;
+      // qayta ishlash — "🔁 Qayta ishlash" tugmasidan (redoNow).
+      if (!redoNow && (S.ex[`${n}-${i}`] || {})[e] != null) return renderExReview(n, i, e);
+      redoNow = false;
       const x = u.ex[e];
       sess = { n, i, e, key: `${n}-${i}`, back: `#u/${n}/${i}`, title: `${i + 1}. ${book(n).units[i]}`, next: nextAfter(n, `${n}-${i}`),
         queue: x.t.map((t) => ({ t, retry: false })), total: x.t.length, first: 0, done: 0, start: Date.now(), mistakes: [],
@@ -526,6 +530,37 @@
       setTimeout(() => inp.focus(), 50);
     }
     if (type === "o") $("#check").onclick = checkOrder;
+  }
+
+  // ── Ishlangan mashq: avvalgi natija ──────────────────
+  function renderExReview(n, i, e) {
+    const key = `${n}-${i}`, u = units(n)[i], x = u.ex[e];
+    sess = null;
+    header(`${i + 1}. ${book(n).units[i]}`, `#u/${n}/${i}`);
+    const best = S.ex[key][e], last = ((S.exw || {})[key] || {})[e], st = stars3(best);
+    const wrong = last ? new Map(last.w.map(([k, g]) => [k, g])) : null;
+    const nx = nextEx(n, i, e), right = (t) => t[0] === "c" ? capAt(t[1], t[2][t[3]]) : t[0] === "w" ? (Array.isArray(t[2]) ? t[2][0] : t[2]) : t[1];
+    const items = wrong ? x.t.map((t, k) => {
+      const ok = !wrong.has(k), txt = t[0] === "o" ? t[1] : fillText(t[1], right(t));
+      return `<div class="qi ${ok ? "right" : "wrong"}"><div class="qn">${k + 1}</div><div class="qb">
+        <div class="q">${t[0] === "o" ? esc(t[1]) : fill(t[1], right(t))}</div>
+        ${ok ? `<div class="fb right">✓ Toʻgʻri</div>`
+          : `<div class="fb wrong">${sayBtn(txt)}<div>Sizning javobingiz: <s>${esc(wrong.get(k) || "—")}</s><br>Toʻgʻri javob: <span style="font-weight:500">${esc(txt)}</span></div></div>`}
+      </div></div>`;
+    }).join("") : "";
+    app.innerHTML = `<div class="exh">📖 ${x.n}-mashq (kitobda ${esc(x.p)}-bet) · ${x.t.length} ta topshiriq<b>${esc(x.en)}</b><span>${esc(x.uz)}</span></div>
+      <div class="card result">
+        <div class="big">${st ? starStr(st).replace(/★/g, "⭐").replace(/☆/g, "▫️") : "💪"}</div>
+        <div class="score">${best}%</div>
+        <p>Bu mashq ishlangan.${last && last.s !== best ? ` Oxirgi urinish: <b>${last.s}%</b>, eng yaxshi natija: <b>${best}%</b>.` : ""}</p>
+        ${best < PASS * 100 ? `<p><b>Natijani oshirish uchun mashqni qayta ishlang.</b></p>` : ""}
+      </div>
+      ${wrong ? `<div class="card qpage"><div class="qtype">Oxirgi urinish javoblari</div>${items}</div>`
+        : `<p class="muted" style="text-align:center">Bu urinishning javoblari saqlanmagan — faqat natija koʻrinadi.</p>`}
+      <button class="btn ${best < PASS * 100 ? "ok" : "ghost"}" data-redo="${n}/${i}/${e}">🔁 Qayta ishlash</button>
+      ${nx !== e && (S.ex[key] || {})[nx] == null ? `<button class="btn ${best < PASS * 100 ? "ghost" : "ok"}" data-go="#p/${n}/${i}/${nx}">Keyingi: ${u.ex[nx].n}-mashq ›</button>` : ""}
+      <button class="btn ghost" data-go="#u/${n}/${i}">📖 Mavzuga qaytish</button>`;
+    window.scrollTo(0, 0);
   }
 
   // ── Kitob mashqi — bitta sahifada ────────────────────
@@ -636,6 +671,10 @@
         : `<div class="fb wrong">${sayBtn(r.right)}<div>Toʻgʻri javob:<br><span style="font-weight:500">${esc(r.right)}</span></div></div>`;
     });
     $("#qend").remove();
+    // Oxirgi urinish (qaysi topshiriq xato va bola nima yozgani) telefonda saqlanadi —
+    // ishlangan mashq keyingi safar shu natija bilan ochiladi (renderExReview).
+    S.exw = S.exw || {};
+    (S.exw[s.key] = S.exw[s.key] || {})[s.e] = { s: Math.round((s.first / s.total) * 100), w: s.wrongs.slice(0, 100), at: Date.now() };
     finishEx();
   }
 
@@ -826,7 +865,7 @@
     };
     $("#snd").onchange = (e) => { S.sound = e.target.checked; save(); };
     $("#ula").onchange = (e) => { S.unlockAll = e.target.checked; save(); };
-    $("#reset").onclick = () => { if (confirm("Barcha yulduz va natijalar oʻchirilsinmi?")) { S.progress = {}; S.ex = {}; save(); settings(); toast("Natijalar oʻchirildi"); } };
+    $("#reset").onclick = () => { if (confirm("Barcha yulduz va natijalar oʻchirilsinmi?")) { S.progress = {}; S.ex = {}; S.exw = {}; save(); settings(); toast("Natijalar oʻchirildi"); } };
   }
 
   // ── Bosishlar (bitta umumiy tinglovchi) ─────────────
@@ -846,7 +885,8 @@
     if (d.opt !== undefined) return checkChoice(+d.opt);
     if (d.chip !== undefined) return chipTap(+d.chip);
     if (d.built !== undefined) return builtTap(+d.built);
-    if (d.retry) return route(true);
+    if (d.retry) { redoNow = true; return route(); }
+    if (d.redo) { redoNow = true; return route(); }
   });
   $("#stars").onclick = () => (location.hash = "#s");
 
