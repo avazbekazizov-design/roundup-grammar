@@ -106,8 +106,12 @@
   const done = (n, i) => prog(`${n}-${i}`).stars > 0;
   // Admin va oʻqituvchi darslarni koʻrib chiqishi uchun ketma-ketlik qulfi ularga taʼsir qilmaydi.
   const staff = () => !!(api.user && (api.user.role === "admin" || api.user.role === "teacher"));
-  const unitOpen = (n, i) => S.unlockAll || staff() || i === 0 || done(n, i - 1);
-  const reviewOpen = (n, it) => S.unlockAll || staff() || done(n, it.to);
+  // EduTest ichidagi bola: Round Up'ning oʻz sozlamalari (hisob, PIN, «hamma mavzularni
+  // ochish», natijani oʻchirish) unga koʻrsatilmaydi — yulduzcha «Yulduzlarim»ni ochadi.
+  const bolaEduTest = () => !!(api.embed && api.user && api.user.role === "student");
+  const ochiqHammasi = () => S.unlockAll && !bolaEduTest();
+  const unitOpen = (n, i) => ochiqHammasi() || staff() || i === 0 || done(n, i - 1);
+  const reviewOpen = (n, it) => ochiqHammasi() || staff() || done(n, it.to);
   // Obuna: har kitobning dastlabki mavzulari (standart 3 ta) bepul, qolgani —
   // EduTest'dagi «Ingliz tili darslari» obunasi bilan (toʻlov oʻsha yerda, Click orqali).
   const unitPaid = (i) => api.paid || i < api.freeUnits;
@@ -153,7 +157,7 @@
       <p class="muted" style="margin:-8px 2px 14px">Kitobni tanlang. Mavzular kitobdagi tartibda: avval dars, keyin mashqlar.</p>
       ${api.paid ? "" : `<div class="card paynote">🔑 Har kitobning dastlabki ${api.freeUnits} ta mavzusi bepul. Qolgan mavzular «Ingliz tili darslari» obunasi bilan ochiladi. <button class="link" data-pay="1">Batafsil</button></div>`}
       ${booksGrid()}
-      <button class="btn ghost" style="margin-top:18px" data-go="#s">⚙️ Sozlamalar</button>`;
+      <button class="btn ghost" style="margin-top:18px" data-go="#s">${bolaEduTest() ? "⭐ Yulduzlarim" : "⚙️ Sozlamalar"}</button>`;
   }
 
   // Kitoblar panjarasi. withPct=false — oʻqituvchiga (oʻz natijasi kerak emas).
@@ -844,7 +848,28 @@
       <button class="btn ghost" id="logout">Chiqish</button></div>`;
   }
 
+  // TT: "юлдузчани боссам созламалар ва яна бир нималар чикяпти" — bola uchun
+  // faqat yulduzlar (jami va kitoblar boʻyicha) hamda tovush.
+  function starsScreen() {
+    header("⭐ Yulduzlarim", "#");
+    const rows = RU.books.filter((b) => units(b.n)).map((b) => {
+      let st = 0, ot = 0;
+      b.units.forEach((_, i) => { const p = prog(`${b.n}-${i}`); st += p.stars || 0; if (p.stars > 0) ot++; });
+      return `<div class="yrow"><span class="ynum" style="background:${b.color}">${b.n}</span>
+        <span class="yt"><b>New Round-Up · ${esc(b.level)}</b><small>${ot} / ${b.units.length} ta mavzu oʻtilgan</small></span>
+        <span class="ys">⭐ ${st}</span></div>`;
+    }).join("");
+    app.innerHTML = `<div class="card result"><div class="big">⭐</div><div class="score">${totalStars()}</div>
+        <p>Jami yulduzlaring. Har mashq va mavzu uchun 1–3 ta yulduz beriladi: qancha yaxshi ishlasang, shuncha koʻp.</p></div>
+      <div class="card"><b>Kitoblar boʻyicha</b><div class="yrows">${rows}</div></div>
+      <div class="card"><label class="set">Tovush effektlari <input type="checkbox" id="snd" ${S.sound ? "checked" : ""}></label>
+        <p class="muted" style="margin:10px 0 8px">Inglizcha soʻzlar eshitilmasa, ovozni tekshiring:</p>
+        <button class="btn ghost" data-say="Hello! How are you? I am fine, thank you.">🔊 Hello! How are you?</button></div>`;
+    $("#snd").onchange = (e) => { S.sound = e.target.checked; save(); };
+  }
+
   function settings() {
+    if (bolaEduTest()) return starsScreen();
     header("Sozlamalar", "#");
     app.innerHTML = accountCard() + `<div class="card">
       ${api.user ? "" : `<label class="set" style="display:block"><div style="margin-bottom:6px">Ismingiz</div>
@@ -877,7 +902,7 @@
     if (d.pay) return payWall();
     if (d.book) { const n = +d.book; if (!units(n)) toast("Bu kitob tez orada qoʻshiladi"); return (location.hash = "#b/" + n); }
     if (d.unit) { const [n, i] = d.unit.split("/").map(Number); if (!unitOpen(n, i)) return toast("Avval oldingi mavzuni oʻting 🔒"); return (location.hash = `#u/${n}/${i}`); }
-    if (d.review) { const [n, f, to] = d.review.split("/").map(Number); if (!S.unlockAll && !done(n, to)) return toast("Avval shu mavzularni oʻting 🔒"); return (location.hash = `#r/${n}/${f}/${to}`); }
+    if (d.review) { const [n, f, to] = d.review.split("/").map(Number); if (!ochiqHammasi() && !done(n, to)) return toast("Avval shu mavzularni oʻting 🔒"); return (location.hash = `#r/${n}/${f}/${to}`); }
     if (d.letter) { const n = location.hash.split("/")[1]; return location.replace(`#d/${n}/${d.letter}`); }
     if (d.qo !== undefined) return pickOpt(+d.qk, +d.qo);
     if (d.qc !== undefined) return pageChip(+d.qk, +d.qc);

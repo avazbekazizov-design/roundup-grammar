@@ -369,3 +369,12 @@ a.btn { text-align: center; text-decoration: none; box-sizing: border-box; }
 .dw:first-of-type { border-top: 0; }
 .dw .en { font-weight: 600; }
 .dw .tr { color: #666; font-size: 14px; }
+
+/* «Yulduzlarim» — EduTest ichidagi bola uchun */
+.yrows { display: grid; gap: 8px; margin-top: 10px; }
+.yrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #f7f5ff; }
+.yrow .ynum { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; }
+.yrow .yt { flex: 1; min-width: 0; }
+.yrow .yt b { display: block; font-size: 14px; }
+.yrow .yt small { color: var(--muted); font-size: 12px; }
+.yrow .ys { flex: none; font-weight: 800; color: #b88400; }
