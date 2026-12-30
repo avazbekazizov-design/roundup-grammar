@@ -101,8 +101,14 @@
         list.push({ kind: "review", from, to: i, key: `${n}-r${from}` });
       }
     });
+    // Kitob oxirida — barcha mavzulardan yakuniy sinov. Kaliti "n-r<oxirgi mavzu>": server uni
+    // takrorlash testi kabi qabul qiladi (hech bir oddiy takrorlash bu raqamdan boshlanmaydi).
+    if (us.length) list.push({ kind: "final", from: 0, to: us.length - 1, key: finKey(n) });
     return list;
   }
+  const finKey = (n) => `${n}-r${(units(n) || []).length - 1}`;
+  const finLeft = (n) => (units(n) || []).filter((_, i) => !done(n, i)).length;   // oʻtilmagan mavzular
+  const finOpen = (n) => ochiqHammasi() || staff() || finLeft(n) === 0;
   const done = (n, i) => prog(`${n}-${i}`).stars > 0;
   // Admin va oʻqituvchi darslarni koʻrib chiqishi uchun ketma-ketlik qulfi ularga taʼsir qilmaydi.
   const staff = () => !!(api.user && (api.user.role === "admin" || api.user.role === "teacher"));
@@ -215,6 +221,7 @@
           <span class="s">${p.stars ? starStr(p.stars) : ""}</span></button>`;
       }
       if (darslik()) return "";   // takrorlash — aralash test, darslikda kerak emas
+      if (it.kind === "final") return finalRow(n, it, us.length);
       const p = prog(it.key), open = reviewOpen(n, it);
       if (!reviewPaid(it)) return `<button class="unit review locked paylock" data-pay="1">
         <span class="n">🔑</span><span class="t"><b>Takrorlash</b><span>${it.from + 1}–${it.to + 1}-mavzular boʻyicha test</span></span><span class="s"></span></button>`;
@@ -225,6 +232,16 @@
     }).join("") + (dictOf(n).length ? `<button class="unit dict" data-go="#d/${n}">
         <span class="n">📖</span><span class="t"><b>Lugʻat</b><span>${dictOf(n).length} ta soʻz — harflar boʻyicha</span></span>
         <span class="s"></span></button>` : "");
+  }
+
+  function finalRow(n, it, cnt) {
+    const p = prog(it.key), txt = `Barcha ${cnt} ta mavzudan umumiy test`;
+    if (!reviewPaid(it)) return `<button class="unit final locked paylock" data-pay="1"><span class="n">🔑</span>
+      <span class="t"><b>Yakuniy sinov</b><span>${txt}</span></span><span class="s"><small>obuna</small></span></button>`;
+    const open = finOpen(n), dr = ((S.fin || {})[n] || {}).draft;
+    return `<button class="unit final ${open ? "" : "locked"}" data-final="${n}"><span class="n">${open ? "🏆" : "🔒"}</span>
+      <span class="t"><b>Yakuniy sinov</b><span>${!open ? `${txt} · yana ${finLeft(n)} ta mavzu qoldi` : dr ? "Boshlangan — davom ettiring" : txt}</span></span>
+      <span class="s">${p.best ? `<small class="fpct">${p.best}%</small> ` : ""}${p.stars ? starStr(p.stars) : ""}</span></button>`;
   }
 
   // ── Lugʻat: kitob oxiridagi soʻzlar, harflar boʻyicha (bepul, internetsiz) ──
@@ -482,6 +499,7 @@
   function nextAfter(n, key) {
     const list = items(n), k = list.findIndex((x) => x.key === key), nx = list[k + 1];
     if (!nx) return null;
+    if (nx.kind === "final") return finOpen(n) ? `#f/${n}` : null;
     return nx.kind === "unit" ? `#u/${n}/${nx.i}` : `#r/${n}/${nx.from}/${nx.to}`;
   }
 
@@ -551,21 +569,23 @@
   }
 
   // ── Ishlangan mashq: avvalgi natija ──────────────────
+  // Bitta topshiriq: toʻgʻri javobi va (xato boʻlsa) bola yozgani. top — ustidagi kichik yozuv.
+  function doneItem(t, k, ok, given, top) {
+    const txt = t[0] === "o" ? t[1] : fillText(t[1], javobi(t));
+    return `<div class="qi ${ok ? "right" : "wrong"}"><div class="qn">${k + 1}</div><div class="qb">${top || ""}
+        <div class="q">${t[0] === "o" ? esc(t[1]) : fill(t[1], javobi(t))}</div>
+        ${ok ? `<div class="fb right">✓ Toʻgʻri</div>`
+          : `<div class="fb wrong">${sayBtn(txt)}<div>Sizning javobingiz: <s>${esc(given || "—")}</s><br>Toʻgʻri javob: <span style="font-weight:500">${esc(txt)}</span></div></div>`}
+      </div></div>`;
+  }
   function renderExReview(n, i, e) {
     const key = `${n}-${i}`, u = units(n)[i], x = u.ex[e];
     sess = null;
     header(`${i + 1}. ${book(n).units[i]}`, `#u/${n}/${i}`);
     const best = S.ex[key][e], last = ((S.exw || {})[key] || {})[e], st = stars3(best);
     const wrong = last ? new Map(last.w.map(([k, g]) => [k, g])) : null;
-    const nx = nextEx(n, i, e), right = (t) => t[0] === "c" ? capAt(t[1], t[2][t[3]]) : t[0] === "w" ? (Array.isArray(t[2]) ? t[2][0] : t[2]) : t[1];
-    const items = wrong ? x.t.map((t, k) => {
-      const ok = !wrong.has(k), txt = t[0] === "o" ? t[1] : fillText(t[1], right(t));
-      return `<div class="qi ${ok ? "right" : "wrong"}"><div class="qn">${k + 1}</div><div class="qb">
-        <div class="q">${t[0] === "o" ? esc(t[1]) : fill(t[1], right(t))}</div>
-        ${ok ? `<div class="fb right">✓ Toʻgʻri</div>`
-          : `<div class="fb wrong">${sayBtn(txt)}<div>Sizning javobingiz: <s>${esc(wrong.get(k) || "—")}</s><br>Toʻgʻri javob: <span style="font-weight:500">${esc(txt)}</span></div></div>`}
-      </div></div>`;
-    }).join("") : "";
+    const nx = nextEx(n, i, e);
+    const items = wrong ? x.t.map((t, k) => doneItem(t, k, !wrong.has(k), wrong.get(k))).join("") : "";
     app.innerHTML = `<div class="exh">📖 ${x.n}-mashq (kitobda ${esc(x.p)}-bet) · ${x.t.length} ta topshiriq<b>${esc(x.en)}</b><span>${esc(x.uz)}</span></div>
       <div class="card result">
         <div class="big">${st ? starStr(st).replace(/★/g, "⭐").replace(/☆/g, "▫️") : "💪"}</div>
@@ -622,35 +642,32 @@
     const said = it.built.map((k) => it.mix[k].w).join(" ");
     return { ok: norm(said) === norm(q), right: q, given: said };
   }
-  function renderExPage() {
-    const s = sess, x = units(s.n)[s.i].ex[s.e], xo = { e: x };
-    header(s.title, s.back);
-    const sc = (RU.scenes || {})[`${s.n}:${x.p}:${x.n}`];
-    const types = [...new Set(x.t.map((t) => t[0]))], one = types.length === 1 ? types[0] : null;
-    const items = s.items.map((it, k) => {
-      const [type, q, a] = it.t;
-      let w;
-      if (type === "c") {
-        w = `<div class="opts">${optOrder(it, a, xo).map((j) => `<button class="opt" data-qk="${k}" data-qo="${j}">${esc(capAt(q, a[j]))}</button>`).join("")}</div>`;
-      } else if (type === "w") {
-        w = `<input class="ans" data-qk="${k}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="${(String(q).match(/_{3,}/g) || []).length > 1 ? "1-javob / 2-javob" : "Javobni yozing…"}">`;
-      } else {
+  // Topshiriq oynachasi. o: one — hammasi bir turda (tur yozuvi tepada), sc — rasm, xo — mashqi, top — koʻrsatma.
+  // Boshlangan sinov davom ettirilganda it.ans / it.mix / it.built tayyor keladi.
+  function itemHtml(it, k, o) {
+    const [type, q, a] = it.t;
+    let w;
+    if (type === "c") {
+      w = `<div class="opts">${optOrder(it, a, o.xo).map((j) => `<button class="opt${it.ans === j ? " sel" : ""}" data-qk="${k}" data-qo="${j}">${esc(capAt(q, a[j]))}</button>`).join("")}</div>`;
+    } else if (type === "w") {
+      w = `<input class="ans" data-qk="${k}" value="${esc(it.ans || "")}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="${(String(q).match(/_{3,}/g) || []).length > 1 ? "1-javob / 2-javob" : "Javobni yozing…"}">`;
+    } else {
+      if (!it.mix) {
         const words = q.split(" ");
         let mix = shuffle(words.map((w2, j) => ({ w: w2, k: j })));
         for (let tries = 0; words.length > 1 && mix.map((m) => m.w).join(" ") === q && tries < 10; tries++) mix = shuffle(mix);
         it.mix = mix; it.built = [];
-        w = `${a ? `<div class="hint">«${esc(a)}»</div>` : ""}<div class="built" id="bu${k}"></div>
-          <div class="pool" id="po${k}">${mix.map((m, j) => `<button class="chip" data-qk="${k}" data-qc="${j}">${esc(m.w)}</button>`).join("")}</div>`;
       }
-      return `<div class="qi" id="qi${k}"><div class="qn">${k + 1}</div><div class="qb">
-        ${one ? "" : `<div class="qtype">${QT[type]}</div>`}${sc && sc.per ? sceneHtml(sc, k) : ""}
+      w = `${a ? `<div class="hint">«${esc(a)}»</div>` : ""}<div class="built" id="bu${k}"></div>
+          <div class="pool" id="po${k}">${it.mix.map((m, j) => `<button class="chip" data-qk="${k}" data-qc="${j}">${esc(m.w)}</button>`).join("")}</div>`;
+    }
+    return `<div class="qi" id="qi${k}"><div class="qn">${k + 1}</div><div class="qb">
+        ${o.top || (o.one ? "" : `<div class="qtype">${QT[type]}</div>`)}${o.sc && o.sc.per ? sceneHtml(o.sc, k) : ""}
         ${type === "o" ? "" : `<div class="q" id="q${k}">${fill(q)}</div>`}${w}<div id="fb${k}"></div></div></div>`;
-    }).join("");
-    app.innerHTML = `<div class="exh">📖 ${x.n}-mashq (kitobda ${esc(x.p)}-bet) · ${x.t.length} ta topshiriq<b>${esc(x.en)}</b><span>${esc(x.uz)}</span></div>
-      ${sc && !sc.per ? sceneHtml(sc, 0) : ""}
-      <div class="card qpage">${one ? `<div class="qtype">${QT[one]}</div>` : ""}${items}</div>
-      <div id="qend"><div class="qcount" id="qcount"></div><button class="btn ok" id="qcheck">✅ Tekshirish</button></div>`;
-    const inps = [...document.querySelectorAll("input.ans[data-qk]")];
+  }
+  const QEND = `<div id="qend"><div class="qcount" id="qcount"></div><button class="btn ok" id="qcheck">✅ Tekshirish</button></div>`;
+  function bindPage() {
+    const s = sess, inps = [...document.querySelectorAll("input.ans[data-qk]")];
     inps.forEach((inp, j) => {
       inp.oninput = () => { s.items[+inp.dataset.qk].ans = inp.value; qCount(); };
       inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); (inps[j + 1] || $("#qcheck")).focus(); } };
@@ -658,10 +675,24 @@
     $("#qcheck").onclick = checkPage;
     qCount();
   }
+  function renderExPage() {
+    const s = sess, x = units(s.n)[s.i].ex[s.e], xo = { e: x };
+    header(s.title, s.back);
+    const sc = (RU.scenes || {})[`${s.n}:${x.p}:${x.n}`];
+    const types = [...new Set(x.t.map((t) => t[0]))], one = types.length === 1 ? types[0] : null;
+    const items = s.items.map((it, k) => itemHtml(it, k, { one, sc, xo })).join("");
+    app.innerHTML = `<div class="exh">📖 ${x.n}-mashq (kitobda ${esc(x.p)}-bet) · ${x.t.length} ta topshiriq<b>${esc(x.en)}</b><span>${esc(x.uz)}</span></div>
+      ${sc && !sc.per ? sceneHtml(sc, 0) : ""}
+      <div class="card qpage">${one ? `<div class="qtype">${QT[one]}</div>` : ""}${items}</div>
+      ${QEND}`;
+    bindPage();
+  }
+  const judge = (it) => judgeItem(it, it.sf != null ? it.sf : sess.shortForm);   // yakuniy sinovda har savolning mashqi boshqa
   function qCount() {
-    const s = sess, n = s.items.filter((it) => judgeItem(it, s.shortForm)).length;
+    const s = sess, n = s.items.filter((it) => judge(it)).length;
     $("#qcount").innerHTML = `Javob berildi: <b>${n} / ${s.total}</b>`;
-    s.items.forEach((it, k) => $("#qi" + k).classList.toggle("done", !!judgeItem(it, s.shortForm)));
+    s.items.forEach((it, k) => $("#qi" + k).classList.toggle("done", !!judge(it)));
+    if (s.fin) { clearTimeout(s.dt); s.dt = setTimeout(() => { if (sess === s) saveDraft(); }, 500); }
   }
   function pickOpt(k, j) {
     const s = sess; if (!s || s.finished) return;
@@ -679,10 +710,14 @@
   function pageBuilt(k, pos) { if (sess && !sess.finished) { sess.items[k].built.splice(pos, 1); drawB(k); } }
   function checkPage() {
     const s = sess; if (!s || s.finished) return;
-    const res = s.items.map((it) => judgeItem(it, s.shortForm));
+    const res = s.items.map(judge);
     const miss = res.findIndex((r) => !r);
-    if (miss >= 0) {
-      toast(`Hali ${res.filter((r) => !r).length} ta topshiriq javobsiz`);
+    // Yakuniy sinovda bilmagan savolini boʻsh qoldirish mumkin: ikkinchi bosishda tekshiriladi.
+    if (miss >= 0 && s.fin && s.warned && Date.now() - s.warned > 1200) {
+      s.items.forEach((it, k) => { if (!res[k]) res[k] = { ok: false, given: "", right: it.t[0] === "o" ? it.t[1] : fillText(it.t[1], javobi(it.t)) }; });
+    } else if (miss >= 0) {
+      s.warned = Date.now();
+      toast(`Hali ${res.filter((r) => !r).length} ta topshiriq javobsiz${s.fin ? ". Bilmasangiz, «Tekshirish»ni yana bosing" : ""}`);
       const el = $("#qi" + miss);
       el.scrollIntoView({ behavior: "smooth", block: "center" });
       el.classList.add("need"); setTimeout(() => el.classList.remove("need"), 1600);
@@ -709,6 +744,7 @@
         : `<div class="fb wrong">${sayBtn(r.right)}<div>Toʻgʻri javob:<br><span style="font-weight:500">${esc(r.right)}</span></div></div>`;
     });
     $("#qend").remove();
+    if (s.fin) return finishFinal(res);
     // Oxirgi urinish (qaysi topshiriq xato va bola nima yozgani) telefonda saqlanadi —
     // ishlangan mashq keyingi safar shu natija bilan ochiladi (renderExReview).
     S.exw = S.exw || {};
@@ -783,6 +819,7 @@
   // yulduzlarga taʼsir qilmaydi (server ex.n < ex.t boʻlgan urinishni «chala» deb hisoblaydi).
   function savePartial() {
     const s = sess;
+    if (s && s.fin) return saveDraft();   // yakuniy sinov: javoblar telefonda saqlanadi, keyin davom etadi
     if (s && s.items && !s.finished) {
       const r = s.items.map((it) => judgeItem(it, s.shortForm));
       s.firstN = r.filter(Boolean).length; s.first = r.filter((x) => x && x.ok).length; s.mistakes = []; s.wrongs = [];
@@ -838,6 +875,149 @@
     sess.finished = true;
   }
 
+  // ── Kitob yakuniy sinovi ─────────────────────────────
+  // TT: "хар бир китоб охирига утилган барча мавзулардан умумий тест якуний синов иши".
+  // Har mavzudan teng miqdorda (2–3 ta, jami 36–48 ta) savol, har safar yangi toʻplam, kitob
+  // tartibida bitta sahifada. Javoblar yozilgan sari saqlanadi (S.fin[n].draft) — chiqib ketsa
+  // davom etadi; oxirgi natija S.fin[n].last da, qayta kirganda oʻsha koʻrinadi.
+  const FIN_SIZE = 40;
+  const finCount = (n) => Math.max(2, Math.round(FIN_SIZE / units(n).length));
+  // Faqat oʻzi tushunarli savollar: rasm, matn, jadval yoki suhbat kontekstiga bogʻliqlari olinmaydi.
+  const CTX = /matn|rasm|jadval|viktorina|hikoya|xat\b|suhbat|dialog|xarita|sanang|roʻyxat|yozuv|sherig|toʻgʻrimi|yakshanba|eslatma|kundalik|reklama|intervyu/i;
+  function finFit(n, e, t, strict) {
+    if ((RU.scenes || {})[`${n}:${e.p}:${e.n}`]) return false;
+    const [type, q, a] = t;
+    if (!strict) return true;
+    if (CTX.test(e.uz || "") || String(q).length > 150 || /^…|^[A-B]: /.test(q)) return false;
+    if (type === "c") return !/^(t|f|yes|no|true|false)$/i.test(a[0]) && a.join("").length < 220;
+    if (type === "o") return q.split(" ").length <= 10;
+    return /\(|→/.test(q) || /[a-z]+(,|\/| yoki) ?[a-z]+/i.test(e.uz || "");   // yozish: nima yozilishi savoldan bilinsin
+  }
+  function finPick(n) {
+    const per = finCount(n), out = [];
+    units(n).forEach((u, i) => {
+      const got = [], seen = new Set();
+      for (const strict of [true, false]) {
+        // Har safar boshqa mashqdan, gap tuzish — mavzuda koʻpi bilan bitta.
+        const exs = shuffle(u.ex.map((e, j) => ({ j, ts: shuffle(e.t.map((t, k) => ({ t, k })).filter((x) => finFit(n, e, x.t, strict))) })).filter((x) => x.ts.length));
+        for (let r = 0; got.length < per && r < 40; r++) for (const x of exs) {
+          if (got.length >= per) break;
+          const c = x.ts[r];
+          if (!c || seen.has(c.t[1]) || (c.t[0] === "o" && got.some((g) => g.t[0] === "o"))) continue;
+          seen.add(c.t[1]); got.push({ u: i, e: x.j, k: c.k, t: c.t });
+        }
+        if (got.length >= per) break;
+      }
+      out.push(...got.sort((a, b) => a.e - b.e || a.k - b.k));
+    });
+    return out;
+  }
+  // Saqlangan savol manzili: [mavzu, mashq, tartib, savol boshi]. Kitob mazmuni yangilangan boʻlsa — null.
+  const finRef = (it) => [it.u, it.e, it.k, String(it.t[1]).slice(0, 24)];
+  function finFind(n, r) {
+    const e = ((units(n)[r[0]] || {}).ex || [])[r[1]], t = e && e.t[r[2]];
+    return t && String(t[1]).slice(0, 24) === r[3] ? { u: r[0], e: r[1], k: r[2], t } : null;
+  }
+  const finEx = (n, it) => units(n)[it.u].ex[it.e];
+  const finTop = (n, it) => `<div class="ftask">${esc(finEx(n, it).uz)}</div>`;
+  function saveDraft() {
+    const s = sess;
+    if (!s || !s.fin || s.finished || s.sk !== KEY) return;
+    const any = s.items.some((it) => (it.t[0] === "o" ? it.built.length : it.ans != null && it.ans !== ""));
+    if (!any) return;
+    S.fin = S.fin || {};
+    (S.fin[s.n] = S.fin[s.n] || {}).draft = { sec: Math.round((Date.now() - s.start) / 1000),
+      q: s.items.map((it) => [finRef(it), it.t[0] === "o" ? [it.mix.map((m) => m.k), it.built] : it.ans == null ? null : it.ans]) };
+    save();
+  }
+  function finDraft(n) {
+    const d = ((S.fin || {})[n] || {}).draft;
+    if (!d) return null;
+    const items = d.q.map(([r, a]) => {
+      const it = finFind(n, r);
+      if (!it) return null;
+      if (it.t[0] === "o") { const w = it.t[1].split(" "); if (a[0].length !== w.length) return null; it.mix = a[0].map((k) => ({ w: w[k], k })); it.built = a[1].slice(); }
+      else if (a != null) it.ans = a;
+      return it;
+    });
+    return items.every(Boolean) ? { items, sec: d.sec || 0 } : null;
+  }
+  function startFinal(n) {
+    const us = units(n), back = "#b/" + n;
+    if (!us || darslik()) return location.replace(us ? back : "#");
+    const f = (S.fin || {})[n] || {}, it = items(n).find((x) => x.kind === "final");
+    if (!reviewPaid(it)) { payWall(); if (api.embed) location.replace(back); return; }
+    if (!finOpen(n)) { toast("Avval barcha mavzularni oʻting"); return location.replace(back); }
+    if (us.some((u) => u.locked)) return waitPaid(n, back);
+    const redo = redoNow, dr = redo ? null : finDraft(n);
+    redoNow = false;
+    if (!redo && !dr && (f.last || prog(it.key).best)) return renderFinalReview(n);
+    const list = dr ? dr.items : finPick(n);
+    list.forEach((x) => { x.sf = /qisqa|['ʼ’](?:m|s|re|ll|ve)\b/i.test(finEx(n, x).uz || ""); });
+    sess = { n, fin: true, sk: KEY, key: it.key, back, title: "Yakuniy sinov", total: list.length, items: list,
+      start: Date.now() - (dr ? dr.sec * 1000 : 0), mistakes: [] };
+    header(sess.title, back);
+    app.innerHTML = `<div class="exh">🏆 Yakuniy sinov · ${list.length} ta topshiriq<b>New Round-Up ${n}: barcha ${us.length} ta mavzu</b>
+        <span>${dr ? "Boshlagan joyingizdan davom eting." : "Har mavzudan savollar bor."} Javoblar saqlanib boradi — chiqib, keyin davom ettirish mumkin.</span></div>
+      <div class="card qpage">${list.map((x, k) => itemHtml(x, k, { xo: { e: finEx(n, x) }, top: finTop(n, x) })).join("")}</div>
+      ${QEND}`;
+    list.forEach((x, k) => { if (x.t[0] === "o" && x.built.length) drawB(k); });
+    bindPage();
+  }
+  // Mavzular boʻyicha natija: q — [{u, ok}]. Xatosi borlari tepada, bosilsa dars ochiladi.
+  function finTopics(n, q) {
+    const m = new Map();
+    q.forEach(({ u, ok }) => { const x = m.get(u) || { u, r: 0, t: 0 }; x.t++; if (ok) x.r++; m.set(u, x); });
+    const row = (x) => `<button class="ftrow ${x.r === x.t ? "ok" : x.r ? "mid" : "low"}" data-go="#u/${n}/${x.u}"><span class="n">${x.u + 1}</span>
+      <span class="t"><b>${esc(book(n).units[x.u])}</b><small>${esc(units(n)[x.u].uz)}</small></span><span class="s">${x.r}/${x.t}<i>›</i></span></button>`;
+    const all = [...m.values()], weak = all.filter((x) => x.r < x.t).sort((a, b) => a.r / a.t - b.r / b.t || a.u - b.u), good = all.filter((x) => x.r === x.t);
+    return `${weak.length ? `<div class="card"><h3 style="margin-top:0">📌 Takrorlash kerak <small class="muted">(${weak.length} ta mavzu)</small></h3>
+        <p class="muted" style="margin:0 0 10px">Mavzuni bosing — darsi va mashqlari ochiladi.</p>${weak.map(row).join("")}</div>` : ""}
+      ${good.length ? `<details class="card ftgood"><summary><b>✅ Yaxshi oʻzlashtirilgan: ${good.length} ta mavzu</b></summary>${good.map(row).join("")}</details>` : ""}`;
+  }
+  function finResult(n, pct, line) {
+    const st = stars3(pct);
+    return `<div class="card result"><div class="big">${st ? starStr(st).replace(/★/g, "⭐").replace(/☆/g, "▫️") : "💪"}</div>
+      <div class="score">${pct}%</div><p>Round-Up ${n} · ${line}</p>
+      <p><b>${st === 3 ? "🏆 Ajoyib! Kitobni aʼlo oʻzlashtirdingiz!" : st ? "🎉 Tabriklaymiz, yakuniy sinovdan oʻtdingiz!" : "Oʻtish uchun 70% kerak. Quyidagi mavzularni takrorlab, yana urinib koʻring."}</b></p></div>`;
+  }
+  const finButtons = (n, pct) => `<button class="btn ${pct < PASS * 100 ? "ok" : "ghost"}" data-retry="1">🔁 Yangi savollar bilan qayta ishlash</button>
+      ${pct >= PASS * 100 && units(n + 1) ? `<button class="btn ok" data-go="#b/${n + 1}">Keyingi kitob: Round-Up ${n + 1} ›</button>` : ""}
+      <button class="btn ghost" data-go="#b/${n}">📚 Mavzular roʻyxati</button>`;
+  function finishFinal(res) {
+    const s = sess, n = s.n, pct = Math.round((s.first / s.total) * 100), stars = stars3(pct), old = prog(s.key);
+    s.finished = true; clearTimeout(s.dt);
+    S.progress[s.key] = { stars: Math.max(stars, old.stars), best: Math.max(pct, old.best) };
+    S.fin = S.fin || {};
+    S.fin[n] = { last: { s: pct, at: Date.now(), q: s.items.map((it, k) => res[k].ok ? [finRef(it)] : [finRef(it), String(res[k].given || "").trim().slice(0, 80)]) } };
+    save();
+    api.queue({ client_id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)),
+      unit: s.key, score: pct, stars, correct: s.first, total: s.total, seconds: Math.max(0, Math.min(21600, Math.round((Date.now() - s.start) / 1000))),
+      mistakes: s.mistakes.slice(0, 60), at: new Date().toISOString() });
+    beep(stars > 0);
+    // Tekshirilgach har savol ustida qaysi mavzudan ekani chiqadi.
+    s.items.forEach((it, k) => { $(`#qi${k} .ftask`).textContent = `${it.u + 1}. ${book(n).units[it.u]}`; });
+    $("#stars").textContent = "⭐ " + totalStars();
+    const d = document.createElement("div");
+    d.className = "qres";
+    d.innerHTML = finResult(n, pct, `${s.total} ta topshiriqdan ${s.first} tasi toʻgʻri.${s.first < s.total ? " Xatolar yuqorida qizil bilan koʻrsatilgan." : ""}`)
+      + finTopics(n, s.items.map((it, k) => ({ u: it.u, ok: res[k].ok }))) + finButtons(n, pct);
+    app.appendChild(d);
+    setTimeout(() => d.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
+  function renderFinalReview(n) {
+    const best = prog(finKey(n)).best, last = ((S.fin || {})[n] || {}).last;
+    const q = last && last.q.map((x) => ({ it: finFind(n, x[0]), ok: x.length === 1, given: x[1] })).filter((x) => x.it);
+    sess = null;
+    header("Yakuniy sinov", "#b/" + n);
+    const pct = last ? last.s : best;
+    app.innerHTML = finResult(n, pct, last ? `Oxirgi urinish: <b>${fmtDate(last.at)}</b>.${best > pct ? ` Eng yaxshi natija: <b>${best}%</b>.` : ""}` : "Bu sinov ishlangan.")
+      + (q ? finTopics(n, q.map((x) => ({ u: x.it.u, ok: x.ok }))) : `<p class="muted" style="text-align:center">Javoblar boshqa qurilmada — bu yerda faqat natija koʻrinadi.</p>`)
+      + finButtons(n, pct)
+      + (q ? `<details class="card ftgood"><summary><b>Oxirgi urinish javoblari</b></summary><div class="qpage" style="padding:6px 0 0">${q.map((x, k) =>
+          doneItem(x.it.t, k, x.ok, x.given, `<div class="ftask">${x.it.u + 1}. ${esc(book(n).units[x.it.u])}</div>`)).join("")}</div></details>` : "");
+  }
+
   function finish() {
     if (sess.e != null) return finishEx();
     const s = sess, pct = Math.round((s.first / s.total) * 100);
@@ -889,8 +1069,9 @@
     const rows = RU.books.filter((b) => units(b.n)).map((b) => {
       let st = 0, ot = 0;
       b.units.forEach((_, i) => { const p = prog(`${b.n}-${i}`); st += p.stars || 0; if (p.stars > 0) ot++; });
+      st += prog(finKey(b.n)).stars || 0;
       return `<div class="yrow"><span class="ynum" style="background:${b.color}">${b.n}</span>
-        <span class="yt"><b>New Round-Up · ${esc(b.level)}</b><small>${ot} / ${b.units.length} ta mavzu oʻtilgan</small></span>
+        <span class="yt"><b>New Round-Up · ${esc(b.level)}</b><small>${ot} / ${b.units.length} ta mavzu oʻtilgan${prog(finKey(b.n)).best ? ` · 🏆 ${prog(finKey(b.n)).best}%` : ""}</small></span>
         <span class="ys">⭐ ${st}</span></div>`;
     }).join("");
     app.innerHTML = `<div class="card result"><div class="big">⭐</div><div class="score">${totalStars()}</div>
@@ -924,7 +1105,7 @@
     };
     $("#snd").onchange = (e) => { S.sound = e.target.checked; save(); };
     $("#ula").onchange = (e) => { S.unlockAll = e.target.checked; save(); };
-    $("#reset").onclick = () => { if (confirm("Barcha yulduz va natijalar oʻchirilsinmi?")) { S.progress = {}; S.ex = {}; S.exw = {}; save(); settings(); toast("Natijalar oʻchirildi"); } };
+    $("#reset").onclick = () => { if (confirm("Barcha yulduz va natijalar oʻchirilsinmi?")) { S.progress = {}; S.ex = {}; S.exw = {}; S.fin = {}; save(); settings(); toast("Natijalar oʻchirildi"); } };
   }
 
   // ── Bosishlar (bitta umumiy tinglovchi) ─────────────
@@ -937,6 +1118,7 @@
     if (d.book) { const n = +d.book; if (!units(n)) toast("Bu kitob tez orada qoʻshiladi"); return (location.hash = "#b/" + n); }
     if (d.unit) { const [n, i] = d.unit.split("/").map(Number); if (!unitOpen(n, i)) return toast("Avval oldingi mavzuni oʻting 🔒"); return (location.hash = `#u/${n}/${i}`); }
     if (d.review) { const [n, f, to] = d.review.split("/").map(Number); if (!ochiqHammasi() && !done(n, to)) return toast("Avval shu mavzularni oʻting 🔒"); return (location.hash = `#r/${n}/${f}/${to}`); }
+    if (d.final) { const n = +d.final; if (!finOpen(n)) return toast(`Avval barcha mavzularni oʻting — yana ${finLeft(n)} ta qoldi 🔒`); return (location.hash = "#f/" + n); }
     if (d.letter) { const n = location.hash.split("/")[1]; return location.replace(`#d/${n}/${d.letter}`); }
     if (d.qo !== undefined) return pickOpt(+d.qk, +d.qo);
     if (d.qc !== undefined) return pageChip(+d.qk, +d.qc);
@@ -953,6 +1135,7 @@
   function route() {
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     savePartial();
+    if (sess && sess.fin) { clearTimeout(sess.dt); sess = null; }
     const p = location.hash.replace(/^#/, "").split("/");
     const num = (k) => parseInt(p[k], 10);
     if (RU.routes[p[0]]) return RU.routes[p[0]](p.slice(1));
@@ -962,6 +1145,7 @@
       case "d": return dictScreen(num(1), p[2] || null);
       case "p": return startPractice(num(1), num(2), p[3] == null ? null : num(3));
       case "r": return startReview(num(1), num(2), num(3));
+      case "f": return startFinal(num(1));
       case "s": return settings();
       case "k": return home(true);
       default: return home();

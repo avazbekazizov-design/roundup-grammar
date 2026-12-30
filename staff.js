@@ -9,6 +9,7 @@
   const LV_NAME = { excellent: "Aʼlo", good: "Yaxshi", fair: "Qoniqarli", weak: "Oʻzlashtirilmagan", none: "Boshlanmagan" };
   const unitTitle = (key) => {
     const [b, rest] = key.split("-"), bk = book(+b);
+    if (rest.startsWith("r") && bk && +rest.slice(1) === bk.units.length - 1) return `Kitob ${b} · 🏆 yakuniy sinov`;
     if (rest.startsWith("r")) return `Kitob ${b} · takrorlash ${+rest.slice(1) + 1}-dan`;
     return `${b}.${+rest + 1} ${bk ? bk.units[+rest] : ""}`;
   };

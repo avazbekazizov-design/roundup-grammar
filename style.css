@@ -397,3 +397,21 @@ a.btn { text-align: center; text-decoration: none; box-sizing: border-box; }
 .sv-opts span { padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--line); font-size: 13px; color: var(--muted); }
 .sv-opts span.on { border-color: var(--ok); background: var(--okbg); color: #0d6b45; font-weight: 700; }
 .qi.sv .say { flex: none; margin-top: 4px; }
+
+/* Kitob yakuniy sinovi */
+.unit.final { border: 2px solid var(--gold); background: linear-gradient(135deg, #fffaf0, #fff3d6); }
+.unit.final .n { background: #fff; font-size: 22px; }
+.unit.final .fpct { letter-spacing: 0; font-weight: 800; color: #7a5a12; }
+.ftask { color: var(--muted); font-size: 13px; line-height: 1.3; }
+.ftrow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; margin-top: 7px; border-radius: 12px; background: #e8f8f0; }
+.ftrow.mid { background: #fff6e3; }
+.ftrow.low { background: #ffeeee; }
+.ftrow .n { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: var(--ok); }
+.ftrow.mid .n { background: #e0912a; }
+.ftrow.low .n { background: var(--bad); }
+.ftrow .t { flex: 1; min-width: 0; }
+.ftrow .t b { display: block; font-size: 14.5px; line-height: 1.25; }
+.ftrow .t small { display: block; color: var(--muted); font-size: 12px; }
+.ftrow .s { flex: none; font-weight: 800; font-size: 14px; }
+.ftrow .s i { font-style: normal; margin-left: 6px; color: var(--muted); }
+.ftgood summary { cursor: pointer; }
