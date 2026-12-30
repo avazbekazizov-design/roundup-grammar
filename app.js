@@ -877,11 +877,11 @@
 
   // ── Kitob yakuniy sinovi ─────────────────────────────
   // TT: "хар бир китоб охирига утилган барча мавзулардан умумий тест якуний синов иши".
-  // Har mavzudan teng miqdorda (2–3 ta, jami 36–48 ta) savol, har safar yangi toʻplam, kitob
+  // Har mavzudan teng miqdorda (3–5 ta, jami 54–72 ta; bitta tasodifiy xato mavzuni «zaif» qilib qoʻymasin) savol, har safar yangi toʻplam, kitob
   // tartibida bitta sahifada. Javoblar yozilgan sari saqlanadi (S.fin[n].draft) — chiqib ketsa
   // davom etadi; oxirgi natija S.fin[n].last da, qayta kirganda oʻsha koʻrinadi.
-  const FIN_SIZE = 40;
-  const finCount = (n) => Math.max(2, Math.round(FIN_SIZE / units(n).length));
+  const FIN_SIZE = 60;
+  const finCount = (n) => Math.max(3, Math.round(FIN_SIZE / units(n).length));
   // Faqat oʻzi tushunarli savollar: rasm, matn, jadval yoki suhbat kontekstiga bogʻliqlari olinmaydi.
   const CTX = /matn|rasm|jadval|viktorina|hikoya|xat\b|suhbat|dialog|xarita|sanang|roʻyxat|yozuv|sherig|toʻgʻrimi|yakshanba|eslatma|kundalik|reklama|intervyu/i;
   function finFit(n, e, t, strict) {
